@@ -27,8 +27,8 @@ public class StkPushController {
     @PostMapping("/stk-push")
     public ResponseEntity<StkPushResponse> initiate(@Valid @RequestBody StkPushRequest request) {
         log.info(
-            "Step 1 . Received stk push request with payload {} "
-            // + request
+            "Step 1 . Received stk push request with payload {} \n"
+             + request
         );
         return ResponseEntity.ok(stkPushService.initiateStkPush(request));
     }

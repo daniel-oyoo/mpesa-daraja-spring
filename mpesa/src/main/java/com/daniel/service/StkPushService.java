@@ -61,8 +61,7 @@ public class StkPushService {
                 .transactionDesc(request.getDescription())
                 .build();
 
-        //clear this log afterwards
-        log.info("Step 2. Build user request and send stk push {}",mpesaRequest);
+        log.info("Step 2. Build user request and send stk push");
 
         StkPushResponse response = callMpesa(mpesaRequest);
 
