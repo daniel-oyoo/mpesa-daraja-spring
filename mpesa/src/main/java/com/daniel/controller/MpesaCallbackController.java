@@ -2,6 +2,8 @@ package com.daniel.controller;
 
 import com.daniel.dto.response.CallbackResponse;
 import com.daniel.service.TransactionService;
+import com.daniel.util.InputSanitizer;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +26,7 @@ public class MpesaCallbackController {
         CompletableFuture.runAsync(
             ()->{
             try {
+            InputSanitizer.sanitizeObject(callback);
             transactionService.processCallback(callback);
             } catch (Exception e) {
             log.error("Failed to process callback", e);

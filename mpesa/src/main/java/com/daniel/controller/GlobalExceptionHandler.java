@@ -1,6 +1,7 @@
 package com.daniel.controller;
 
 import com.daniel.dto.ErrorResponse;
+import com.daniel.exception.CommonException;
 import com.daniel.exception.DuplicateRequestException;
 import com.daniel.exception.MpesaUnavailableException;
 import com.daniel.exception.TransactionNotFoundException;
@@ -16,6 +17,12 @@ import java.time.Instant;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(CommonException.class)
+    public ResponseEntity<ErrorResponse> handleRuntime(
+            CommonException ex, HttpServletRequest req) {
+        return build(HttpStatus.resolve(ex.getStatus()), ex.getMessage(), req);
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(

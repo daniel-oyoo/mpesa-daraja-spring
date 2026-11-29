@@ -6,6 +6,8 @@ import com.daniel.exception.TransactionNotFoundException;
 import com.daniel.model.Transaction;
 import com.daniel.repository.TransactionRepository;
 import com.daniel.service.StkPushService;
+import com.daniel.util.InputSanitizer;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,11 +32,19 @@ public class StkPushController {
             "Step 1 . Received stk push request with payload {} \n"
              + request
         );
+        InputSanitizer.sanitizeObject(request);
+        InputSanitizer.sanitizeString(
+            request.getPhoneNumber(),
+            request.getAmount(),
+            request.getAccountReference(),
+            request.getDescription()
+        );
         return ResponseEntity.ok(stkPushService.initiateStkPush(request));
     }
 
     @GetMapping("/stk-push/status/{checkoutId}")
     public ResponseEntity<Map<String, Object>> status(@PathVariable String checkoutId) {
+        InputSanitizer.sanitizeString(checkoutId);
         Transaction tx = transactionRepository.findByCheckoutRequestId(checkoutId)
                 .orElseThrow(() -> new TransactionNotFoundException("Transaction not found: " + checkoutId));
 
