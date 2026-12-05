@@ -7,6 +7,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.*;
+
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -27,6 +29,9 @@ public class MpesaAuthService {
     private String cachedToken;
     private Instant tokenExpiry = Instant.MIN;
 
+    //fetch token every fifity minutes to leave buffer tiem incase of 
+    //worst case
+    @Scheduled(fixedRate=50*60*1000)
     public synchronized String getAccessToken() {
         if (cachedToken != null && Instant.now().isBefore(tokenExpiry.minusSeconds(60))) {
             return cachedToken;

@@ -12,7 +12,6 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -36,6 +35,8 @@ public class StkPushQueryService{
     private final ConcurrentHashMap<String, Instant> lastQueryAt = new ConcurrentHashMap<>();
 
 
+    //shedule this to resolve request all penind every fifteen minutes 
+    //potential race with ongoing
     public void requestReconciliation(String checkoutRequestId) {
         Instant now = Instant.now();
         AtomicBoolean shouldQuery = new AtomicBoolean();
