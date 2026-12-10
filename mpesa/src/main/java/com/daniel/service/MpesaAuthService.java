@@ -29,9 +29,9 @@ public class MpesaAuthService {
     private String cachedToken;
     private Instant tokenExpiry = Instant.MIN;
 
-    //fetch token every fifity minutes to leave buffer tiem incase of 
+    //fetch token every fifty minutes to leave buffer time incase of 
     //worst case
-    @Scheduled(fixedRate=50*60*1000)
+    //the way this currently is due the checks we will call fetch a new key once the current expires
     public synchronized String getAccessToken() {
         if (cachedToken != null && Instant.now().isBefore(tokenExpiry.minusSeconds(60))) {
             return cachedToken;
@@ -39,6 +39,8 @@ public class MpesaAuthService {
         return refreshToken();
     }
 
+    //schedule here as this is where we actaully call mpesa and set the cached token
+    @Scheduled(fixedRate=50*60*1000)
     private String refreshToken() {
         String credentials = config.getConsumerKey() + ":" + config.getConsumerSecret();
         String auth = Base64.getEncoder()
@@ -55,7 +57,6 @@ public class MpesaAuthService {
 
         try (Response response = httpClient.newCall(request).execute()) {
             if (!response.isSuccessful() || response.body() == null) {
-                log.warn("Got response {} " ,response);//remove after debug
                 throw new RuntimeException("Failed to obtain M-Pesa access token: " + response.code());
             }
             AuthResponse authResponse = objectMapper.readValue(

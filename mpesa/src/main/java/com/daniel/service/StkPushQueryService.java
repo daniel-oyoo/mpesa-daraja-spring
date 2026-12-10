@@ -35,7 +35,7 @@ public class StkPushQueryService{
     private final ConcurrentHashMap<String, Instant> lastQueryAt = new ConcurrentHashMap<>();
 
 
-    //shedule this to resolve request all penind every fifteen minutes 
+    //shedule this to resolve request all pending every fifteen minutes 
     //potential race with ongoing
     public void requestReconciliation(String checkoutRequestId) {
         Instant now = Instant.now();

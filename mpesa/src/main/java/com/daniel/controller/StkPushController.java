@@ -44,6 +44,20 @@ public class StkPushController {
 
     @GetMapping("/stk-push/status/{checkoutId}")
     public ResponseEntity<Map<String, Object>> status(@PathVariable String checkoutId) {
+        /**
+         * from front end 
+         * {
+         * remaining attempt : number 
+         * }
+         * 
+         * our back end does is remianing == 2 
+         * good so is it resolved aka still pending 
+         * 
+         * if so query mpesa direct instead of queryting our db note 
+         * mpesa results or callbacks if the final and sole source of truth when it comes to resolving 
+         * pending or transaction issues
+         * 
+         */
         InputSanitizer.sanitizeString(checkoutId);
         Transaction tx = transactionRepository.findByCheckoutRequestId(checkoutId)
                 .orElseThrow(() -> new TransactionNotFoundException("Transaction not found: " + checkoutId));
