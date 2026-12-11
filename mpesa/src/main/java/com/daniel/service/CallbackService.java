@@ -13,10 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
-/**
- * Callback service responsible for finalizing transaction outcomes from both
- * asynchronous Safaricom callbacks and synchronous STK Push query results.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -24,26 +20,43 @@ public class CallbackService {
 
     private final TransactionRepository repository;
 
-    /**
-     * Processes an incoming Safaricom STK Push callback payload.
-     */
     @Transactional
     public void processCallback(CallbackResponse callback) {
+        if (callback == null || callback.getBody() == null) {
+            log.warn("Callback payload or body is null; skipping");
+            return;
+        }
+
         JsonNode stkCallback = callback.getBody().getStkCallback();
-        String checkoutId = stkCallback.get("CheckoutRequestID").asText();
-        int resultCode = stkCallback.get("ResultCode").asInt();
-        String resultDesc = stkCallback.get("ResultDesc").asText();
+        if (stkCallback == null || stkCallback.isMissingNode() || stkCallback.isNull()) {
+            log.warn("stkCallback object is missing or null in callback payload");
+            return;
+        }
+
+        String checkoutId = readText(stkCallback, "CheckoutRequestID");
+        if (checkoutId == null || checkoutId.isBlank()) {
+            log.warn("Callback missing CheckoutRequestID; skipping");
+            return;
+        }
+
+        JsonNode resultCodeNode = stkCallback.path("ResultCode");
+        if (!resultCodeNode.canConvertToInt() && !resultCodeNode.isInt()) {
+            log.warn("Callback has invalid or missing ResultCode for checkoutId={}: {}",
+                    checkoutId, resultCodeNode);
+            return;
+        }
+        int resultCode = resultCodeNode.asInt();
+        String resultDesc = readText(stkCallback, "ResultDesc");
 
         String receiptNumber = null;
-        if (resultCode == 0 && stkCallback.has("CallbackMetadata")) {
-            JsonNode items = stkCallback.get("CallbackMetadata").get("Item");
-            if (items != null && items.isArray()) {
+        if (resultCode == 0) {
+            JsonNode items = stkCallback.path("CallbackMetadata").path("Item");
+            if (items.isArray()) {
                 for (JsonNode item : items) {
-                    JsonNode nameNode = item.get("Name");
-                    JsonNode value = item.get("Value");
-                    if (nameNode != null && "MpesaReceiptNumber".equals(nameNode.asText())
-                            && value != null && !value.isNull()) {
-                        receiptNumber = value.asText();
+                    String name = readText(item, "Name");
+                    if ("MpesaReceiptNumber".equals(name)) {
+                        receiptNumber = readText(item, "Value");
+                        break;
                     }
                 }
             }
@@ -52,10 +65,6 @@ public class CallbackService {
         finalizeTransaction(checkoutId, resultCode, resultDesc, receiptNumber, "callback");
     }
 
-    /**
-     * Processes a resolved outcome returned by QueryService (STK Push Query API)
-     * when a callback was delayed or missed.
-     */
     @Transactional
     public void processQueryOutcome(String checkoutRequestId, int resultCode, String resultDesc) {
         finalizeTransaction(checkoutRequestId, resultCode, resultDesc, null, "stk-query");
@@ -68,24 +77,32 @@ public class CallbackService {
             String receiptNumber,
             String source
     ) {
-        InputSanitizer.sanitizeString(checkoutId, resultDesc, receiptNumber);
+        String safeCheckoutId = sanitizeIfPresent(checkoutId);
+        String safeResultDesc = sanitizeIfPresent(resultDesc);
+        String safeReceiptNumber = sanitizeIfPresent(receiptNumber);
 
-        Transaction tx = repository.findByCheckoutRequestId(checkoutId)
-                .orElseThrow(() -> new TransactionNotFoundException("Transaction not found: " + checkoutId));
+        if (safeCheckoutId == null || safeCheckoutId.isBlank()) {
+            log.warn("Cannot finalize {} outcome without CheckoutRequestID", source);
+            return;
+        }
 
-        // Guard against race conditions where either callback or query already finalized this tx
+        Transaction tx = repository.findByCheckoutRequestId(safeCheckoutId)
+                .orElseThrow(() -> new TransactionNotFoundException("Transaction not found: " + safeCheckoutId));
+
         if (isTransactionFinalized(tx)) {
             log.debug("Ignoring duplicate {} outcome for finalized transaction: checkoutId={}, status={}",
-                    source, checkoutId, tx.getStatus());
+                    source, safeCheckoutId, tx.getStatus());
             return;
         }
 
         tx.setResultCode(resultCode);
-        tx.setResultDesc(resultDesc);
+        if (safeResultDesc != null) {
+            tx.setResultDesc(safeResultDesc);
+        }
 
         if (resultCode == 0) {
-            if (receiptNumber != null && !receiptNumber.isBlank()) {
-                tx.setMpesaReceiptNumber(receiptNumber);
+            if (safeReceiptNumber != null && !safeReceiptNumber.isBlank()) {
+                tx.setMpesaReceiptNumber(safeReceiptNumber);
             }
             tx.setStatus(Transaction.TransactionStatus.SUCCESS);
         } else {
@@ -96,7 +113,27 @@ public class CallbackService {
         repository.save(tx);
 
         log.info("Transaction finalized via {}: checkoutId={}, resultCode={}, status={}",
-                source, checkoutId, resultCode, tx.getStatus());
+                source, safeCheckoutId, resultCode, tx.getStatus());
+    }
+
+    private String readText(JsonNode node, String fieldName) {
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        JsonNode target = node.path(fieldName);
+        if (target.isMissingNode() || target.isNull()) {
+            return null;
+        }
+        String value = target.asText();
+        return "null".equalsIgnoreCase(value) ? null : value;
+    }
+
+    private String sanitizeIfPresent(String value) {
+        if (value == null) {
+            return null;
+        }
+        InputSanitizer.sanitizeString(value);
+        return value;
     }
 
     private boolean isTransactionFinalized(Transaction tx) {
