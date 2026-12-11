@@ -1,13 +1,14 @@
 package com.daniel.controller;
 
 import com.daniel.dto.response.CallbackResponse;
-import com.daniel.service.TransactionService;
-import com.daniel.util.InputSanitizer;
-
+import com.daniel.service.CallbackService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -18,22 +19,25 @@ import java.util.concurrent.CompletableFuture;
 @RequiredArgsConstructor
 public class MpesaCallbackController {
 
-    private final TransactionService transactionService;
+    private final CallbackService callbackService;
 
     @PostMapping("/callback")
-    public ResponseEntity<Map<String, String>> callback(@RequestBody CallbackResponse callback) {
-        log.info("Received M-Pesa callback: {}", callback);
-        CompletableFuture.runAsync(
-            ()->{
+    public ResponseEntity<Map<String,String>> callback(@RequestBody CallbackResponse callback) {
+        log.info("Received M-Pesa callback");
+
+        CompletableFuture.runAsync(() -> {
             try {
-            InputSanitizer.sanitizeObject(callback);
-            transactionService.processCallback(callback);
+                if (callback == null) {
+                    log.warn("Received null M-Pesa callback payload");
+                    return;
+                }
+                callbackService.processCallback(callback);
             } catch (Exception e) {
-            log.error("Failed to process callback", e);
-            // We STILL return 200 so Safaricom doesn't retry
+                log.error("Failed to process M-Pesa callback", e);
+                // Always acknowledge 200 OK to Safaricom so it does not repeatedly retry
             }
-            }
-        );
+        });
+
         return ResponseEntity.ok(Map.of(
                 "ResultCode", "0",
                 "ResultDesc", "Callback processed successfully"

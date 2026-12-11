@@ -2,12 +2,12 @@
  * M-Pesa STK Push — Frontend Demo
  * Talks to:
  *   POST /api/v1/mpesa/stk-push
- *   GET  /api/v1/mpesa/stk-push/status/{checkoutId}
+ *   GET  /api/v1/mpesa/stk-push/status/{checkoutId}?remainingAttempts={number}
  */
 
 const API_BASE = "/api/v1/mpesa";
 const POLL_INTERVAL_MS = 3000;
-const MAX_POLLS = 40; // 2 minutes max
+const MAX_POLLS = 40; // 2 minutes max; poll #38 sends remainingAttempts=2 (third-last poll)
 
 const form = document.getElementById("paymentForm");
 const payBtn = document.getElementById("payBtn");
@@ -26,7 +26,7 @@ const pulse = document.querySelector(".pulse");
 let pollTimer = null;
 let pollCount = 0;
 
-form.addEventListener("submit", async(e) => {
+form.addEventListener("submit", async (e) => {
     e.preventDefault();
     resetUI();
 
@@ -68,6 +68,9 @@ function resetUI() {
     resultBanner.classList.remove("show", "success", "failed");
     receiptLine.classList.add("hidden");
     receiptNumber.textContent = "—";
+    if (pulse) {
+        pulse.className = "pulse";
+    }
     pollCount = 0;
 }
 
@@ -115,14 +118,20 @@ async function pollStatus(checkoutId) {
         stopPolling();
         statusTitle.textContent = "Timed out";
         statusMessage.textContent =
-            "No callback received after 2 minutes. Check the logs or try again.";
+            "No confirmation received after 2 minutes. Check your M-Pesa messages or try again.";
         setBadge("FAILED");
-        pulse.className = "pulse failed";
+        if (pulse) {
+            pulse.className = "pulse failed";
+        }
         return;
     }
 
+    // Counts down from 39 -> ... -> 2 (third-last attempt) -> 1 -> 0
+    const remainingAttempts = MAX_POLLS - pollCount;
+
     try {
-        const res = await fetch(`${API_BASE}/stk-push/status/${checkoutId}`);
+        const url = `${API_BASE}/stk-push/status/${encodeURIComponent(checkoutId)}?remainingAttempts=${remainingAttempts}`;
+        const res = await fetch(url);
         const data = await res.json();
 
         if (!res.ok) {
@@ -137,7 +146,9 @@ async function pollStatus(checkoutId) {
 
         if (status === "SUCCESS") {
             stopPolling();
-            pulse.className = "pulse success";
+            if (pulse) {
+                pulse.className = "pulse success";
+            }
             statusTitle.textContent = "Payment received 🎉";
             statusMessage.textContent = data.resultDesc || "Transaction completed.";
             if (data.receipt) {
@@ -147,11 +158,15 @@ async function pollStatus(checkoutId) {
             showBanner("success", `Payment successful — Receipt: ${data.receipt || "N/A"}`);
         } else if (["FAILED", "CANCELLED", "TIMEOUT"].includes(status)) {
             stopPolling();
-            pulse.className = "pulse failed";
+            if (pulse) {
+                pulse.className = "pulse failed";
+            }
             statusTitle.textContent = "Payment " + status.toLowerCase();
             statusMessage.textContent =
                 data.resultDesc || "The transaction did not complete.";
             showBanner("failed", `Payment ${status.toLowerCase()} — ${data.resultDesc || ""}`);
+        } else if (remainingAttempts === 2) {
+            statusMessage.textContent = "Still pending — verifying directly with M-Pesa…";
         } else {
             statusMessage.textContent = "Waiting for you to enter your PIN…";
         }

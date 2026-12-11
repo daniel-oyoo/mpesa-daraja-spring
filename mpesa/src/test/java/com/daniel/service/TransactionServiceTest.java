@@ -24,7 +24,7 @@ class TransactionServiceTest {
     private TransactionRepository repository;
 
     @InjectMocks
-    private TransactionService transactionService;
+    private CallbackService transactionService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
