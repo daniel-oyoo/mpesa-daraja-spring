@@ -27,7 +27,7 @@ The backend separates payment concerns into focused services so token rotation, 
 ## Capabilities
 
 - OAuth access-token caching with 50-minute proactive refresh buffer and explicit lifecycle states
-- **STK** Push initiation with duplicate `**PENDING**` request protection
+- **STK** Push initiation with duplicate `PENDING` request protection
 - Frontend status polling with third-last-attempt Daraja query fallback + 15-minute scheduled reconciliation
 - Idempotent callback and **STK** query finalization (`SUCCESS`, `FAILED`, `CANCELLED`, `TIMEOUT`)
 - Bean validation, input sanitization, and consistent **JSON** error responses
